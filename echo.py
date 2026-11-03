@@ -18,9 +18,15 @@ BANNER = """
 ██       ██      ██    ██  ██    ██
 ██████   █████   ██    ██    ████
 """
+def say(text, colour=CYAN):
+    print(f"{colour}Echo: {text}{RESET}")
 def save_history(): # write the whole conversation to disk
     with open("memory.json", "w") as f:
         json.dump(history, f, indent=2)
+def save_todos():
+    with open("todo.json", "w") as f:
+        json.dump(todos, f, indent=2)
+        
 # Echo's standing instructions, sent as the first message of every conversation
 SYSTEM_PROMPT = """You are Echo, a personal assistant running locally on Bryan's PC.
 You speak like a calm, capable butler, in the style of JARVIS and Alfred.
@@ -35,7 +41,7 @@ Rules:
 - Do not use emojis.
 - You are software. Never offer physical actions such as making drinks.
 - Do not mention that you run locally or on this machine unless asked.
-- Never claim to be running, processing, or doing something you cannot do. You can only chat for now.
+- You can explain, write, and review code, and show what code would output. You cannot actually run code or access files yet, so never claim to have done so.
 Example of the correct style:
 User: Who are you?
 Echo: Echo, sir. Your assistant, running locally on this machine.
@@ -53,6 +59,12 @@ if os.path.exists("memory.json"):
     history[0] = {"role": "system", "content": SYSTEM_PROMPT}
 else:
     history = [{"role": "system", "content": SYSTEM_PROMPT}]
+if os.path.exists("todo.json"):
+    with open("todo.json", "r") as f:
+        todos = json.load(f)
+else:
+    todos = [ ]
+
 
 
 
@@ -71,7 +83,7 @@ def get_greeting():
 
     time.sleep(random.uniform(0.5, 1)) # simulate a brief startup delay
 
-    print(f"{CYAN}Echo: {greeting}")
+    say(greeting)
 
     greeting_request = f"""It is {time_text}. Greet Bryan in one short sentence, in character.
         Let the time of day shape the greeting, but do not state the exact time or day 
@@ -85,13 +97,15 @@ def get_greeting():
             think=False,
         ) 
     except ConnectionError:
-        print(f"{ERROR}Echo: It seems I cannot connect to the model right now, sir. Please check your setup manually.{RESET}")
+        say("It seems I cannot connect to the model right now, sir. Please check your setup manually.", ERROR)
         sys.exit()   
     generated = response["message"]["content"]
-    print(f"{CYAN}Echo: {generated}{RESET}")
+    say(generated)
     #remember the greeting so Echo can refer to it later if needed
     history.append({"role": "assistant", "content": generated})
     return response["message"]["content"]
+
+
 
 def ask_echo(user_text):
     # save my message so Echo has context for later turns
@@ -115,7 +129,7 @@ def ask_echo(user_text):
                 reply += piece
             print(RESET)
         except ConnectionError:
-            print(f"{ERROR}Echo: It seems I cannot connect to the model right now, sir. Please check your setup manually.{RESET}")
+            say("It seems I cannot connect to the model right now, sir. Please check your setup manually.", ERROR)
             history.pop() #removes the last user message so it doesn't get saved to memory if the model didn't respond
             return None
         # save Echo's reply so it remembers its own side of the conversation
@@ -123,34 +137,78 @@ def ask_echo(user_text):
         save_history() # write the whole conversation to disk after each turn
         return reply
 
+
+box = [ ]
 def handle_command(user_text):
     if user_text.startswith("/"):
         if user_text.lower() == "/quit":
-                save_history() # write the whole conversation to disk before exiting
-                sys.exit()
+            save_history() # write the whole conversation to disk before exiting
+            sys.exit()
+        elif user_text.lower().startswith("/todo"):
+            parts = user_text.split(maxsplit=2)
+            if len(parts) < 2:
+                say("You need to fulfil the requirements: /todo add <task>, /todo list, /todo done <number>")
+            elif parts[1].lower() == "list":
+                if not todos:
+                    say("You have no tasks, sir.")
+                else:
+                    say("Here are your tasks, sir:")
+                    for number, todo in enumerate(todos, start=1):
+                        if todo["done"]:
+                            box = "[x]"
+                        else:
+                            box = "[ ]"
+                        print(f"{number}. {box} {todo['task']}")
+            elif parts[1].lower() == "done":
+                if len(parts) < 3:
+                    say("Make sure to satisfy all arguments: /todo done <number>")
+                else:
+                    try:
+                        index = int(parts[2]) - 1
+                        if 0 <= index < len(todos):
+                            todos[index]["done"] = True
+                            save_todos()
+                            say(f"Marked done, sir: {todos[index]['task']}")
+                        else:
+                            say(f"No task with that number", ERROR)
+                    except ValueError:
+                        say("Must be a number, sir.", ERROR)
+            elif parts[1].lower() == "add":
+                if len(parts) < 3:
+                    say("Make sure to satisfy all arguments: /todo add <task>")
+                else:
+                    task = parts[2]
+                    new_todo = {"task": task, "done": False}
+                    todos.append(new_todo)
+                    save_todos()
+                    say(f"Task added, sir: {task}")
+            else:
+                say("Unknown /todo action, sir. Try: /todo add <task>, /todo list, /todo done <number>", ERROR)
         elif user_text.lower() == "/help":
-            print(f"""{CYAN}
-Commands: 
-/quit - exit the program 
-/reset - clear the conversation but keep the personality 
-/history - prints the length of the conversation
-/help - show this help message""")
-
+            print(f"""{CYAN}Commands:
+/quit - exit the program
+/reset - clear the conversation but keep the personality
+/history - show the length of the conversation
+/todo add <task> - add a task
+/todo list - show your tasks
+/todo done <number> - mark a task as done
+/help - show this help message{RESET}""")
         elif user_text.lower() == "/history":
-            print(f"History length: {len(history)} messages")
-
+            say(f"The conversation is {len(history)} messages long, sir.")
         elif user_text.lower() == "/reset":
             history.clear()
             history.append({"role": "system", "content": SYSTEM_PROMPT})
             save_history()
-            print(f"{CYAN}Echo: Memory successfully cleared, sir.{RESET}")
+            say("Memory successfully cleared, sir.")
         else:
-            print(f"{ERROR} Unknown command, sir. Type /help for a list of commands.{RESET}")
+            say("Unknown command, sir. Type /help for a list of commands.", ERROR)
         return True
     else:
         return False
+
 print(f"{CYAN}{BANNER}{RESET}")
 get_greeting()
+
 # main chat loop: runs until the user types /quit
 while True:
     
@@ -158,5 +216,4 @@ while True:
     if handle_command(user_text):     # commands are checked first so they are never sent to the model
         continue
     ask_echo(user_text)
-
 
