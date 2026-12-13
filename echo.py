@@ -137,6 +137,23 @@ def ask_echo(user_text):
         save_history() # write the whole conversation to disk after each turn
         return reply
 
+def narrate(fact):
+    request = f"This just happened: {fact} Tell Bryan in one short sentence, in character. Do not add any details that are not in the fact."
+    try:
+        response = ollama.chat(
+            model="qwen3.5:9b",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": request}
+            ],
+            think=False
+        )
+        say(response["message"]["content"])
+    except ConnectionError:
+        say(fact)
+        
+        
+
 
 box = [ ]
 def handle_command(user_text):
@@ -161,27 +178,27 @@ def handle_command(user_text):
                         print(f"{number}. {box} {todo['task']}")
             elif parts[1].lower() == "done":
                 if len(parts) < 3:
-                    say("Make sure to satisfy all arguments: /todo done <number>")
+                    say("Usage: /todo done <number>", ERROR)
                 else:
                     try:
                         index = int(parts[2]) - 1
                         if 0 <= index < len(todos):
                             todos[index]["done"] = True
                             save_todos()
-                            say(f"Marked done, sir: {todos[index]['task']}")
+                            narrate(f"The task was marked done: {todos[index]['task']}")
                         else:
                             say(f"No task with that number", ERROR)
                     except ValueError:
-                        say("Must be a number, sir.", ERROR)
+                        narrate("the list must be a number, sir")
             elif parts[1].lower() == "add":
                 if len(parts) < 3:
-                    say("Make sure to satisfy all arguments: /todo add <task>")
+                    say("Usage: /todo add <task>", ERROR)
                 else:
                     task = parts[2]
                     new_todo = {"task": task, "done": False}
                     todos.append(new_todo)
                     save_todos()
-                    say(f"Task added, sir: {task}")
+                    narrate(f"The task '{task}' was added to Bryan's to-do list.")
             else:
                 say("Unknown /todo action, sir. Try: /todo add <task>, /todo list, /todo done <number>", ERROR)
         elif user_text.lower() == "/help":
@@ -216,4 +233,5 @@ while True:
     if handle_command(user_text):     # commands are checked first so they are never sent to the model
         continue
     ask_echo(user_text)
+
 
