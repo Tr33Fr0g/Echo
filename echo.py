@@ -148,13 +148,25 @@ def narrate(fact):
             ],
             think=False
         )
-        say(response["message"]["content"])
+        line = response["message"]["content"]
+        say(line)
+        history.append({"role": "assistant", "content": line})
+        save_history()
+        
     except ConnectionError:
         say(fact)
         
-        
 
-
+def add_todo(task:str):
+    """Add a task to Bryan's to-do list.
+            
+            Args: 
+                task: The task to add, for example 'buy kneepads'
+        """
+    new_todo = {"task": task, "done": False}
+    todos.append(new_todo)
+    save_todos()
+    return f"The task {task} has been added. The list now has {len(todos)} tasks."
 box = [ ]
 def handle_command(user_text):
     if user_text.startswith("/"):
@@ -195,10 +207,8 @@ def handle_command(user_text):
                     say("Usage: /todo add <task>", ERROR)
                 else:
                     task = parts[2]
-                    new_todo = {"task": task, "done": False}
-                    todos.append(new_todo)
-                    save_todos()
-                    narrate(f"The task '{task}' was added to Bryan's to-do list.")
+                    result = add_todo(task)
+                    narrate(result)
             else:
                 say("Unknown /todo action, sir. Try: /todo add <task>, /todo list, /todo done <number>", ERROR)
         elif user_text.lower() == "/help":
