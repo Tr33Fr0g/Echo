@@ -42,5 +42,13 @@
   {
     "task": "study sheet",
     "done": false
+  },
+  {
+    "task": "finish homework",
+    "done": false
+  },
+  {
+    "task": "finish homework v2",
+    "done": true
   }
 ]

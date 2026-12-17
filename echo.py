@@ -45,6 +45,7 @@ Rules:
 - You may make an occasional guess about what Bryan has been doing, but only from clues in this conversation or information you were given, and phrase it as a guess ("Coding again, sir?"). Never present a guess as fact, and never guess from nothing.
 - You can explain, write, and review code, and show what code would output. You cannot actually run code or access files yet, so never claim to have done so.
 - Write plain text only. No Markdown, no asterisks, no bullet points.
+- When Bryan says he finished or did something that is on his to-do list, mark it complete with your tools right away, without asking first.
 - When Bryan asks for something one of your tools can do, use the tool instead of describing it. Never mention functions, tools or tool calls in your replies.
 Example of the correct style:
 User: Who are you?
@@ -119,9 +120,9 @@ def ask_echo(user_text):
                 model="qwen3.5:9b",
                 messages=history,
                 think=False,
-                tools=[add_todo, list_todos]    
+                tools=[add_todo, list_todos, complete_todo]    
             )
-            if response.message.tool_calls:
+            while response.message.tool_calls:
                 #1st save the model's request to history
                 history.append(response.message.model_dump(exclude_none=True))
                 #1.5 convert it into readable from json
@@ -132,17 +133,21 @@ def ask_echo(user_text):
                         result = add_todo(call.function.arguments["task"])
                     elif call.function.name =="list_todos":
                         result = list_todos()
+                    elif call.function.name == "complete_todo":
+                        result = complete_todo(call.function.arguments["number"])
+
                     else:
                         result = "Unknown tool"
 
                     #3 save the result to history
                     history.append({"role": "tool", "content": result, "tool_name": call.function.name})
+                    print(f"[debug] {call.function.name}({call.function.arguments}) → {result}")
                 #4 ask the model again, and store it in reponse
                     response = client.chat(
                         model="qwen3.5:9b",
                         messages=history,
                         think=False,
-                        tools=[add_todo, list_todos] 
+                        tools=[add_todo, list_todos, complete_todo] 
                     )
             reply=response.message.content or ""
             say(reply)
@@ -176,16 +181,20 @@ def narrate(fact):
         
 
 def add_todo(task:str):
-    """Add a single task to Bryan's to-do list. Use it once per task, so three tasks means three uses.            
-            Args: 
-                task: The task to add, for example 'buy kneepads'
-        """
+    """Add a NEW task to Bryan's to-do list. Only use this for things he still needs to do.
+    Never use this when Bryan says he finished, completed or did something.
+    If he asks for several tasks, use this once for each task.
+
+    Args:
+        task: The new task, for example 'buy kneepads'
+    """
     new_todo = {"task": task, "done": False}
     todos.append(new_todo)
     save_todos()
     return f"The task {task} has been added. The list now has {len(todos)} tasks."
 def list_todos():
-    """List all current todos in bryans todo list labeled with each task's number and whether it's finished or not.
+    """Get Bryan's to-do list, with each task's number and whether it is finished or unfinished.
+    Use this when Bryan asks what is on his list, or when you need a task's number.
     """
     if not todos:
         return "No todos in todo list."
@@ -198,6 +207,21 @@ def list_todos():
                 status = "unfinished"
             text += f"{number} {todo['task']} {status}\n"
         return text 
+def complete_todo(number: int):
+    """Mark an EXISTING task on Bryan's to-do list as finished.
+    Use this when Bryan says he finished, completed or did something.
+    If he names the task instead of giving a number, call list_todos first to find its number.
+
+    Args:
+        number: The task's number from list_todos, starting from 1
+    """
+    index = number - 1
+    if 0 <= index < len(todos):
+        todos[index]["done"] = True
+        save_todos()
+        return f"Task number {number}, {todos[index]['task']}, has been completed"
+    else:
+        return f"There is no task number {number}."
 def handle_command(user_text):
     if user_text.startswith("/"):
         if user_text.lower() == "/quit":
@@ -262,7 +286,6 @@ def handle_command(user_text):
         return True
     else:
         return False
-
 print(f"{CYAN}{BANNER}{RESET}")
 get_greeting()
 
