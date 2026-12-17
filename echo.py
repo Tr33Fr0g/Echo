@@ -45,6 +45,7 @@ Rules:
 - You may make an occasional guess about what Bryan has been doing, but only from clues in this conversation or information you were given, and phrase it as a guess ("Coding again, sir?"). Never present a guess as fact, and never guess from nothing.
 - You can explain, write, and review code, and show what code would output. You cannot actually run code or access files yet, so never claim to have done so.
 - Write plain text only. No Markdown, no asterisks, no bullet points.
+- When Bryan asks for something one of your tools can do, use the tool instead of describing it. Never mention functions, tools or tool calls in your replies.
 Example of the correct style:
 User: Who are you?
 Echo: Echo, sir. Your assistant, running locally on this machine.
@@ -118,7 +119,7 @@ def ask_echo(user_text):
                 model="qwen3.5:9b",
                 messages=history,
                 think=False,
-                tools=[add_todo]    
+                tools=[add_todo, list_todos]    
             )
             if response.message.tool_calls:
                 #1st save the model's request to history
@@ -129,6 +130,8 @@ def ask_echo(user_text):
                                         #2 run the right tool, and get a result
                     if call.function.name =="add_todo":
                         result = add_todo(call.function.arguments["task"])
+                    elif call.function.name =="list_todos":
+                        result = list_todos()
                     else:
                         result = "Unknown tool"
 
@@ -139,9 +142,9 @@ def ask_echo(user_text):
                         model="qwen3.5:9b",
                         messages=history,
                         think=False,
-                        tools=[add_todo] 
+                        tools=[add_todo, list_todos] 
                     )
-            reply=response.message.content
+            reply=response.message.content or ""
             say(reply)
         except ConnectionError:
             say("It seems I cannot connect to the model right now, sir. Please check your setup manually.", ERROR)
@@ -173,8 +176,7 @@ def narrate(fact):
         
 
 def add_todo(task:str):
-    """Add one task to Bryan's to-do list. If he asks for several tasks, call this once for each task.
-            
+    """Add a single task to Bryan's to-do list. Use it once per task, so three tasks means three uses.            
             Args: 
                 task: The task to add, for example 'buy kneepads'
         """
@@ -182,7 +184,20 @@ def add_todo(task:str):
     todos.append(new_todo)
     save_todos()
     return f"The task {task} has been added. The list now has {len(todos)} tasks."
-box = [ ]
+def list_todos():
+    """List all current todos in bryans todo list labeled with each task's number and whether it's finished or not.
+    """
+    if not todos:
+        return "No todos in todo list."
+    else:
+        text = ""
+        for number, todo in enumerate(todos, start=1):
+            if todo["done"]:
+                status = "finished"
+            else:
+                status = "unfinished"
+            text += f"{number} {todo['task']} {status}\n"
+        return text 
 def handle_command(user_text):
     if user_text.startswith("/"):
         if user_text.lower() == "/quit":

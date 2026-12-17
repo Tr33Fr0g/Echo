@@ -26,5 +26,21 @@
   {
     "task": "kneepads",
     "done": false
+  },
+  {
+    "task": "studying",
+    "done": false
+  },
+  {
+    "task": "working on your tools section",
+    "done": false
+  },
+  {
+    "task": "adding visuals",
+    "done": false
+  },
+  {
+    "task": "study sheet",
+    "done": false
   }
 ]
