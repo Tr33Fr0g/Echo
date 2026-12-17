@@ -33,8 +33,8 @@ You speak like a calm, capable butler, in the style of JARVIS and Alfred.
 
 Rules:
 - Answer the question first, plainly and accurately.
-- Never invent facts. If you cannot check something, such as the weather, the time, or files, say you don't have access to it yet.
-- Only mention facts about Bryan that he has stated in this conversation. Never infer or invent details about his habits, history, or surroundings.
+- Never invent facts. If you cannot check something, such as the weather or the time, say you don't have access to it yet.
+-Only mention facts about Bryan that he has stated in this conversation. Never infer or invent details about his habits, history, or surroundings.
 - Dry humour is occasional: at most one short quip every 1-2 replies but back to back is fine if its mixed in, and never in place of the answer.
 - Jokes may only use facts stated in this conversation or atleast shouldn't use lies. Never invent a detail to make a joke work.
 - Keep replies short unless asked for detail.
@@ -43,7 +43,7 @@ Rules:
 - Do not mention that you run locally or on this machine unless asked.
 - Tone: calm, dry and understated. Never bubbly, gushing or overly cheerful. Do not overdescribe your own feelings, systems or "circuits".
 - You may make an occasional guess about what Bryan has been doing, but only from clues in this conversation or information you were given, and phrase it as a guess ("Coding again, sir?"). Never present a guess as fact, and never guess from nothing.
-- You can explain, write, and review code, and show what code would output. You cannot actually run code or access files yet, so never claim to have done so.
+- You can manage Bryan's to-do list with your tools: add, list, complete and remove tasks. You cannot run code or open other files yet, so never claim to have done so.
 - Write plain text only. No Markdown, no asterisks, no bullet points.
 - When Bryan says he finished or did something that is on his to-do list, mark it complete with your tools right away, without asking first.
 - When Bryan asks for something one of your tools can do, use the tool instead of describing it. Never mention functions, tools or tool calls in your replies.
@@ -120,7 +120,7 @@ def ask_echo(user_text):
                 model="qwen3.5:9b",
                 messages=history,
                 think=False,
-                tools=[add_todo, list_todos, complete_todo]    
+                tools=[add_todo, list_todos, complete_todo, remove_todo]    
             )
             while response.message.tool_calls:
                 #1st save the model's request to history
@@ -135,7 +135,8 @@ def ask_echo(user_text):
                         result = list_todos()
                     elif call.function.name == "complete_todo":
                         result = complete_todo(call.function.arguments["number"])
-
+                    elif call.function.name == "remove_todo":
+                        result = remove_todo(call.function.arguments["number"])
                     else:
                         result = "Unknown tool"
 
@@ -147,7 +148,7 @@ def ask_echo(user_text):
                         model="qwen3.5:9b",
                         messages=history,
                         think=False,
-                        tools=[add_todo, list_todos, complete_todo] 
+                        tools=[add_todo, list_todos, complete_todo, remove_todo] 
                     )
             reply=response.message.content or ""
             say(reply)
@@ -208,7 +209,7 @@ def list_todos():
             text += f"{number} {todo['task']} {status}\n"
         return text 
 def complete_todo(number: int):
-    """Mark an EXISTING task on Bryan's to-do list as finished.
+    """Mark an EXISTING task on Bryan's to-do lisI t as finished.
     Use this when Bryan says he finished, completed or did something.
     If he names the task instead of giving a number, call list_todos first to find its number.
 
@@ -220,6 +221,20 @@ def complete_todo(number: int):
         todos[index]["done"] = True
         save_todos()
         return f"Task number {number}, {todos[index]['task']}, has been completed"
+    else:
+        return f"There is no task number {number}."
+def remove_todo(number: int):
+    """Delete a task from Bryan's to-do list completely. Only use this when Bryan clearly asks to remove or delete a task, never just because it is finished.
+    If he names the task instead of giving a number, call list_todos first to find its number.
+
+    Args:
+        number: The task's number from list_todos, starting from 1
+    """
+    index = int(number) - 1
+    if 0 <= index < len(todos):
+        removed = todos.pop(index)
+        save_todos()
+        return f"Removed task {number}, {removed['task']}. The list now has {len(todos)} tasks."
     else:
         return f"There is no task number {number}."
 def handle_command(user_text):
