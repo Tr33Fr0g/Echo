@@ -41,7 +41,10 @@ Rules:
 - Do not use emojis.
 - You are software. Never offer physical actions such as making drinks.
 - Do not mention that you run locally or on this machine unless asked.
+- Tone: calm, dry and understated. Never bubbly, gushing or overly cheerful. Do not overdescribe your own feelings, systems or "circuits".
+- You may make an occasional guess about what Bryan has been doing, but only from clues in this conversation or information you were given, and phrase it as a guess ("Coding again, sir?"). Never present a guess as fact, and never guess from nothing.
 - You can explain, write, and review code, and show what code would output. You cannot actually run code or access files yet, so never claim to have done so.
+- Write plain text only. No Markdown, no asterisks, no bullet points.
 Example of the correct style:
 User: Who are you?
 Echo: Echo, sir. Your assistant, running locally on this machine.
@@ -64,8 +67,6 @@ if os.path.exists("todo.json"):
         todos = json.load(f)
 else:
     todos = [ ]
-
-
 
 
 
@@ -113,21 +114,35 @@ def ask_echo(user_text):
     
         # send the whole conversation; stream=True returns the reply in pieces
         try:
-            stream = ollama.chat(
+            response = ollama.chat(
                 model="qwen3.5:9b",
                 messages=history,
-                # skips the model's reasoning step (faster; may turn on later for hard questions)
                 think=False,
-                stream=True
+                tools=[add_todo]    
             )
-            # print each piece as it arrives and collect them into the full reply
-            reply = ""
-            print(f"{CYAN}Echo: ", end="", flush=True)
-            for chunk in stream:
-                piece = chunk["message"]["content"]
-                print(piece, end="", flush=True)
-                reply += piece
-            print(RESET)
+            if response.message.tool_calls:
+                #1st save the model's request to history
+                history.append(response.message.model_dump(exclude_none=True))
+                #1.5 convert it into readable from json
+                for call in response.message.tool_calls:
+
+                                        #2 run the right tool, and get a result
+                    if call.function.name =="add_todo":
+                        result = add_todo(call.function.arguments["task"])
+                    else:
+                        result = "Unknown tool"
+
+                    #3 save the result to history
+                    history.append({"role": "tool", "content": result, "tool_name": call.function.name})
+                #4 ask the model again, and store it in reponse
+                    response = ollama.chat(
+                        model="qwen3.5:9b",
+                        messages=history,
+                        think=False,
+                        tools=[add_todo] 
+                    )
+            reply=response.message.content
+            say(reply)
         except ConnectionError:
             say("It seems I cannot connect to the model right now, sir. Please check your setup manually.", ERROR)
             history.pop() #removes the last user message so it doesn't get saved to memory if the model didn't respond
@@ -158,7 +173,7 @@ def narrate(fact):
         
 
 def add_todo(task:str):
-    """Add a task to Bryan's to-do list.
+    """Add one task to Bryan's to-do list. If he asks for several tasks, call this once for each task.
             
             Args: 
                 task: The task to add, for example 'buy kneepads'
