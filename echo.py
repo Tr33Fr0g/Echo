@@ -5,7 +5,7 @@ import time
 import json
 import os
 import sys
-
+client = ollama.Client(host="http://10.0.0.161:11434")
 #Colours
 USER = "\033[32m"
 CYAN = "\033[36m"
@@ -90,7 +90,7 @@ def get_greeting():
         Let the time of day shape the greeting, but do not state the exact time or day 
         unless it is unusual, such as very late at night."""
     try:
-        response = ollama.chat(
+        response = client.chat(
             model="qwen3.5:9b",
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, 
                     {"role": "user", "content": greeting_request}
@@ -114,7 +114,7 @@ def ask_echo(user_text):
     
         # send the whole conversation; stream=True returns the reply in pieces
         try:
-            response = ollama.chat(
+            response = client.chat(
                 model="qwen3.5:9b",
                 messages=history,
                 think=False,
@@ -135,7 +135,7 @@ def ask_echo(user_text):
                     #3 save the result to history
                     history.append({"role": "tool", "content": result, "tool_name": call.function.name})
                 #4 ask the model again, and store it in reponse
-                    response = ollama.chat(
+                    response = client.chat(
                         model="qwen3.5:9b",
                         messages=history,
                         think=False,
@@ -155,7 +155,7 @@ def ask_echo(user_text):
 def narrate(fact):
     request = f"This just happened: {fact} Tell Bryan in one short sentence, in character. Do not add any details that are not in the fact."
     try:
-        response = ollama.chat(
+        response = client.chat(
             model="qwen3.5:9b",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
